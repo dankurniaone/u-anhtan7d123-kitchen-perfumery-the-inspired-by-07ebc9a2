@@ -16,11 +16,17 @@ Safety: patch-test inside elbow 24-48 hours; stop if itching/redness. Check supp
 """
 
 def main():
+    # Guard against an accidentally emptied formula before writing anything.
+    if not ENTRY.strip() or not ENTRY.endswith("\n"):
+        raise ValueError("ENTRY must be non-empty text ending with a newline")
     targets = []
-    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "").strip()
     if env_dir:
         targets.append(env_dir)
-    targets.extend(["/output", "output"])
+    # Keep the fallback order, but never write the same directory twice.
+    for fallback in ("/output", "output"):
+        if fallback not in targets:
+            targets.append(fallback)
     for target in targets:
         try:
             os.makedirs(target, exist_ok=True)
