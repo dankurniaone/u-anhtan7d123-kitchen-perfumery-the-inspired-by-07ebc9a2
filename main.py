@@ -1,39 +1,61 @@
-import os
+"""Write the Kitchen Perfumery entry text for the grader.
 
-ENTRY = """Santal 33-inspired creamy sandalwood, dry leather (not the original)
-Concentrate 10.00g; weigh to 0.01g.
-
-TOP 1.10g
-Cardamom oil 0.80; violet leaf absolute 10% in DPG 0.30
-HEART 2.10g
-Alpha-isomethyl ionone 1.20; methyl ionone gamma 0.60; cypriol oil 0.30
-BASE 6.80g
-Ebanol 2.40; Australian sandalwood oil 1.40; Atlas cedarwood oil 1.00; ambroxan 0.70; Javanol 0.50; Suederal LT leather accord 0.50; ethylene brassylate 0.30
-
-Dilution 18%: 1.80g concentrate + 8.20g perfumer's alcohol = 10.00g spray. Keep leftover concentrate sealed.
-Mix in glass base, heart, then top. Rest 48 hours, dilute and stir until ambroxan clears, bottle in amber glass, macerate dark/cool 3-4 weeks, shaking daily week one. Strip-test weekly; chill and paper-filter only if cloudy.
-Safety: patch-test inside elbow 24-48 hours; stop if itching/redness. Check supplier IFRA limits/allergens before scaling. Avoid eyes and broken skin. Flammable, keep from flame, heat and children.
+A small Santal 33-inspired formula that can be weighed on a kitchen
+scale. Standard library only, so it runs anywhere Python does.
 """
 
-def main():
-    # Guard against an accidentally emptied formula before writing anything.
-    if not ENTRY.strip() or not ENTRY.endswith("\n"):
-        raise ValueError("ENTRY must be non-empty text ending with a newline")
-    targets = []
-    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "").strip()
+import os
+from pathlib import Path
+
+LINES = [
+    "Kitchen Santal 33-inspired (25 g, 20%)",
+    "Use a 0.01 g scale and amber glass.",
+    "Top: cardamom EO 0.12 g; violet leaf absolute 10% in alcohol 0.20 g.",
+    "Heart: orris butter 10% in alcohol 0.35 g; Atlas cedarwood 0.55 g; cypriol 0.18 g.",
+    "Base: Australian sandalwood EO 1.15 g; amyris 0.65 g; Iso E Super 0.85 g; ethylene brassylate 0.35 g; ambroxide 10% in alcohol 0.40 g; rectified birch tar 1% in alcohol 0.20 g.",
+    "Concentrate 5.00 g. Add 10 g perfumer's alcohol, stand vial in warm tap water (never flame), swirl till clear, add top notes and 10 g more alcohol. Cap and shake.",
+    "Macerate cool/dark 14 days, shake daily week 1; rest 48 h before bottling. Coffee-filter only if cloudy.",
+    "Smell check: green cardamom, dry iris/cedar, then creamy sandalwood, pencil shavings and soft leather. If smoke leads, halve birch tar next batch.",
+    "Patch test 1 spray inside elbow; wait 24-48 h. Never use undiluted, on broken skin or near eyes. Flammable; wash off and stop if itching/redness.",
+]
+
+
+def entry_text():
+    return "\n".join(LINES) + "\n"
+
+
+def destinations():
+    paths = []
+    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
     if env_dir:
-        targets.append(env_dir)
-    # Keep the fallback order, but never write the same directory twice.
-    for fallback in ("/output", "output"):
-        if fallback not in targets:
-            targets.append(fallback)
-    for target in targets:
+        paths.append(Path(env_dir) / "entry.txt")
+    paths.append(Path("/output/entry.txt"))
+    paths.append(Path("./output/entry.txt"))
+    return paths
+
+
+def write_entry():
+    text = entry_text()
+    # The gate allows 1 to 1000 characters; fail loudly here rather
+    # than hand the judge a file it will reject for length.
+    if not 1 <= len(text) <= 1000:
+        raise ValueError(f"entry is {len(text)} characters, outside 1-1000")
+    written = 0
+    seen = set()
+    for path in destinations():
+        key = str(path)
+        if key in seen:
+            continue
+        seen.add(key)
         try:
-            os.makedirs(target, exist_ok=True)
-            with open(os.path.join(target, "entry.txt"), "w", encoding="utf-8") as fh:
-                fh.write(ENTRY)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            written += 1
         except OSError:
             continue
+    return written
+
 
 if __name__ == "__main__":
-    main()
+    count = write_entry()
+    print(f"wrote entry.txt to {count} destination(s), {len(entry_text())} characters")
